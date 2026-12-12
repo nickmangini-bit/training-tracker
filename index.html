@@ -365,7 +365,10 @@ function vSetup(){
    '<p class="note">Your log lives on this phone only. Save a copy somewhere safe every few weeks.</p>'+
    '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+
    '<button class="btn" data-act="export">Save a backup file</button>'+
-   '<label class="btn" style="cursor:pointer">Restore from backup<input type="file" accept="application/json,.json" data-act="import" style="display:none"></label></div>'+
+   '<label class="btn" style="cursor:pointer">Restore from file<input type="file" accept="application/json,.json" data-act="import" style="display:none"></label></div>'+
+   '<p class="note" style="margin-top:14px">Moving from the old Claude version? Paste what you copied there into this box, then tap Restore.</p>'+
+   '<textarea id="paste" placeholder="Paste your backup text here" style="width:100%;height:110px;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface);color:var(--ink)"></textarea>'+
+   '<button class="btn" data-act="pasterestore" style="margin-top:8px">Restore from pasted text</button>'+
    '<p class="sync" id="sync">'+syncMsg+'</p>';
 }
 
@@ -408,6 +411,11 @@ app.addEventListener('click',function(e){
   else if(act==='resetex'){if(confirm('Restore the default exercise names? Your logs stay.')){state.exercises=JSON.parse(JSON.stringify(DEFAULT_EX));save();render()}}
   else if(act==='wipe'){if(confirm('Delete every logged session? This cannot be undone.')){state.logs={};save();render()}}
   else if(act==='export'){exportLogs()}
+  else if(act==='pasterestore'){
+    const el=document.getElementById('paste');
+    if(!el||!el.value.trim()){alert('Paste your backup text into the box first.');return}
+    applyBackup(el.value);
+  }
 });
 app.addEventListener('keydown',function(e){
   if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('arc')){e.preventDefault();sel=e.target.dataset.date;render()}
@@ -478,17 +486,20 @@ function exportLogs(){
   document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
 }
+function applyBackup(text){
+  try{
+    const d=JSON.parse(text);
+    if(!d||typeof d!=='object'||!d.logs)throw 0;
+    const n=Object.keys(d.logs).length;
+    if(Object.keys(state.logs).length&&!confirm('This replaces what is on this phone with '+n+' logged days. Continue?'))return;
+    state=Object.assign(fresh(),d);
+    save();render();
+    alert('Restored '+n+' logged days.');
+  }catch(e){alert('That could not be read. Use a backup this app or the old Claude version produced.')}
+}
 function importLogs(file){
   const r=new FileReader();
-  r.onload=function(){
-    try{
-      const d=JSON.parse(r.result);
-      if(!d||typeof d!=='object'||!d.logs)throw 0;
-      state=Object.assign(fresh(),d);
-      save();render();
-      alert('Restored '+Object.keys(state.logs).length+' logged days.');
-    }catch(e){alert('That file could not be read. Pick a backup file this app made.')}
-  };
+  r.onload=function(){applyBackup(r.result)};
   r.readAsText(file);
 }
 })();
